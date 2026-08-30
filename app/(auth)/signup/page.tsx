@@ -1,11 +1,11 @@
 'use client'
 
 // CANONICAL: signup page for RetainageRecover.
-// Three fields at most (company optional, email, password), email confirmation
-// flow with a celebration state, OAuth parity with login, and the signup
+// Three fields at most (company optional, email, password), a straight hand off
+// to the product on success, OAuth parity with login, and the signup
 // beacon (zoEvent) fired exactly once on success.
 
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -57,15 +57,7 @@ function SignupForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [alreadyExists, setAlreadyExists] = useState(false)
   const [sentTo, setSentTo] = useState('')
-  const [resendCooldown, setResendCooldown] = useState(0)
-  const [infoMsg, setInfoMsg] = useState<string | null>(null)
   const beaconFired = useRef(false)
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return
-    const timer = setInterval(() => setResendCooldown((s) => s - 1), 1000)
-    return () => clearInterval(timer)
-  }, [resendCooldown])
 
   const loginHref =
     redirectTo === '/dashboard' ? '/login' : `/login?redirect=${encodeURIComponent(redirectTo)}`
@@ -125,8 +117,9 @@ function SignupForm() {
 
     fireSignupBeacon()
 
+    // #4509: auth auto-confirms fleet-wide, so a NEW signup returns a live
+    // session - the honest next step is the product, not a mailbox.
     if (data.session) {
-      // Email confirmation is off: straight to the product.
       router.push(redirectTo)
       router.refresh()
       return
@@ -134,28 +127,7 @@ function SignupForm() {
 
     setSentTo(email.trim())
     setStage('check')
-    setResendCooldown(60)
     setSubmitting(false)
-  }
-
-  async function handleResend() {
-    if (resendCooldown > 0 || !sentTo) return
-    setInfoMsg(null)
-    setErrorMsg(null)
-    const supabase = createClient()
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: sentTo,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`,
-      },
-    })
-    if (error) {
-      setErrorMsg(`We could not resend the email: ${error.message}`)
-      return
-    }
-    setInfoMsg('Fresh link sent. Give it a minute, and peek in spam if it hides.')
-    setResendCooldown(60)
   }
 
   async function handleOAuth(provider: 'google') {
@@ -178,53 +150,28 @@ function SignupForm() {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
         <div className="zo-pop mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
-          <svg className="h-7 w-7 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M20 6L9 17l-5-5" />
+          <svg className="h-7 w-7 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
           </svg>
         </div>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">Check your inbox</h1>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">You can sign in now</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          We sent a confirmation link to <span className="font-semibold text-slate-900">{sentTo}</span>. Click it and your account is live, free plan ready the moment you land.
+          If <span className="font-semibold text-slate-900">{sentTo}</span> can be used for a RetainageRecover account, it is ready: sign in with the password you just chose. If it already had an account, sign in with its existing password or reset it.
         </p>
 
-        {infoMsg && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
-            {infoMsg}
-          </div>
-        )}
-        {errorMsg && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-            {errorMsg}
-          </div>
-        )}
-
-        <div className="mt-5 flex justify-center gap-3 text-sm">
-          <a
-            href="https://mail.google.com/mail/u/0/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            Open Gmail
-          </a>
-          <a
-            href="https://outlook.live.com/mail/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-lg border border-slate-300 px-3.5 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            Open Outlook
-          </a>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleResend}
-          disabled={resendCooldown > 0}
-          className="mt-5 text-sm font-semibold text-amber-700 underline-offset-2 hover:underline disabled:no-underline disabled:opacity-60"
+        <Link
+          href={loginHref}
+          className="mt-5 flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 active:scale-[0.99]"
         >
-          {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend the email'}
-        </button>
+          Go to login
+        </Link>
+
+        <p className="mt-4 text-sm text-slate-600">
+          Forgot the password?{' '}
+          <Link href="/forgot-password" className="font-semibold text-amber-700 underline-offset-2 hover:underline">
+            Reset it
+          </Link>
+        </p>
 
         <p className="mt-3 text-xs text-slate-500">
           Wrong address?{' '}
