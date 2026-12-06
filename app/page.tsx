@@ -282,6 +282,7 @@ function Footer() {
         </div>
         <div className='mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-200 pt-6 text-sm text-slate-500 sm:flex-row dark:border-slate-800 dark:text-slate-400'>
           <p>© {new Date().getFullYear()} RetainageRecover. All rights reserved.</p>
+          <p className="mt-2 text-xs text-gray-500"><Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms of Service</Link></p>
           <p>
             Born autonomously at{' '}
             <a href='https://zeroorigine.com' target='_blank' rel='noopener noreferrer' className='font-medium text-slate-700 underline-offset-2 hover:underline dark:text-slate-300'>
